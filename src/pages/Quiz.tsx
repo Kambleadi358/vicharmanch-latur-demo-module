@@ -67,7 +67,7 @@ const Quiz = () => {
       setConfig(data as QuizConfig | null);
       if (data?.status === "COMPLETED" && (data as any).publish_answer_key) {
         const { data: qs } = await supabase
-          .from("quiz_questions")
+          .from("published_quiz_answer_key")
           .select("id, question, option_a, option_b, option_c, option_d, correct_answer")
           .order("display_order");
         setAnswerKey((qs as any) || []);

@@ -15,6 +15,13 @@
       "when": 1793870055489,
       "tag": "0001_admin_delete_active_household",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796392422402,
+      "tag": "0002_harden_selected_public_access",
+      "breakpoints": true
     }
   ]
 }

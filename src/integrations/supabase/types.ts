@@ -1014,6 +1014,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "judge_scores_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "public_competition_entries"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "judge_scores_judge_id_fkey"
             columns: ["judge_id"]
             isOneToOne: false
@@ -1504,10 +1511,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "public_votes_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "public_competition_entries"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "public_votes_first_entry_id_fkey"
             columns: ["first_entry_id"]
             isOneToOne: false
             referencedRelation: "competition_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "public_votes_first_entry_id_fkey"
+            columns: ["first_entry_id"]
+            isOneToOne: false
+            referencedRelation: "public_competition_entries"
             referencedColumns: ["id"]
           },
           {
@@ -1518,10 +1539,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "public_votes_second_entry_id_fkey"
+            columns: ["second_entry_id"]
+            isOneToOne: false
+            referencedRelation: "public_competition_entries"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "public_votes_third_entry_id_fkey"
             columns: ["third_entry_id"]
             isOneToOne: false
             referencedRelation: "competition_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "public_votes_third_entry_id_fkey"
+            columns: ["third_entry_id"]
+            isOneToOne: false
+            referencedRelation: "public_competition_entries"
             referencedColumns: ["id"]
           },
         ]
@@ -1590,6 +1625,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "quiz_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "published_quiz_answer_key"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "quiz_answers_question_id_fkey"
             columns: ["question_id"]
@@ -1946,6 +1988,60 @@ export type Database = {
           year: string | null
         }
         ComputedFields: never
+        Relationships: []
+      }
+      public_competition_entries: {
+        Row: {
+          category: string | null
+          competition_id: string | null
+          created_at: string | null
+          entry_code: string | null
+          id: string | null
+          image_url: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "competition_entries_competition_id_fkey"
+            columns: ["competition_id"]
+            isOneToOne: false
+            referencedRelation: "competitions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      published_quiz_answer_key: {
+        Row: {
+          correct_answer: string | null
+          display_order: number | null
+          id: string | null
+          option_a: string | null
+          option_b: string | null
+          option_c: string | null
+          option_d: string | null
+          question: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          correct_answer?: string | null
+          display_order?: number | null
+          id?: string | null
+          option_a?: string | null
+          option_b?: string | null
+          option_c?: string | null
+          option_d?: string | null
+          question?: string | null
+        }
+        Update: {
+          correct_answer?: string | null
+          display_order?: number | null
+          id?: string | null
+          option_a?: string | null
+          option_b?: string | null
+          option_c?: string | null
+          option_d?: string | null
+          question?: string | null
+        }
         Relationships: []
       }
     }

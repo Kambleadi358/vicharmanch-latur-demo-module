@@ -41,8 +41,8 @@ const Register = () => {
   useEffect(() => {
     (async () => {
       const [{ data: c }, { data: m }] = await Promise.all([
-        supabase.from("competitions").select("id, name, program_id").eq("is_visible", true).order("created_at", { ascending: false }),
-        supabase.from("household_members").select("id, name, household_id"),
+        supabase.from("competitions").select("id, name, program_id").eq("is_visible", true).eq("status", "OPEN").order("created_at", { ascending: false }),
+        supabase.from("household_members").select("id, name, household_id").eq("is_archived", false),
       ]);
       setComps(c ?? []);
       setMembers((m as any) ?? []);

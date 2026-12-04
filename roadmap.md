@@ -1,5 +1,7 @@
 # Current work
 
+- [x] Fix only the ten selected security findings; verify the selected rules are absent from a fresh scan.
+- [x] Keep quiz answer publication, public competition galleries, voting totals, suggestions, registrations, and push-token enrollment working through restricted data paths.
 - [x] Clearly label donation recovery as assigned amount minus collected amount in the ledger, household list, and PDF.
 - [x] Preserve archive protections and use the authorized household deletion function; active household, donation, linked-participant, and archived-payment guard paths were verified with temporary records or existing archived data.
 - [x] Route print/PDF features through the shared output helper; one generated A4 PDF was visually checked for Marathi, logo, and table rendering.

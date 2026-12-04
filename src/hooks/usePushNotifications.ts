@@ -1,6 +1,6 @@
 // Push-notification registration + device token storage.
 // Tracks an FCM token per device so the admin can broadcast pushes.
-import { useEffect, useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { enablePush, type PushResult } from '@/lib/firebase';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -29,7 +29,6 @@ function deviceFingerprint(): string {
 
 export function usePushNotifications() {
   const [status, setStatus] = useState<PushResult['status'] | 'idle'>('idle');
-  const [token, setToken] = useState<string | null>(null);
   const [registrationError, setRegistrationError] = useState<string | null>(null);
 
   const register = useCallback(async (): Promise<PushResult> => {
@@ -51,14 +50,13 @@ export function usePushNotifications() {
               ? 'ios'
               : 'web',
         },
-        { onConflict: 'token' }
+        { onConflict: 'token', ignoreDuplicates: true }
       );
       if (error) {
         setStatus('denied');
         setRegistrationError('या उपकरणाची नोंद सुरक्षितपणे जतन करता आली नाही.');
         return { status: 'denied' };
       }
-      setToken(result.token);
       setStatus(result.status);
       localStorage.setItem(LS_KEY, '1');
       return result;
@@ -69,25 +67,7 @@ export function usePushNotifications() {
     }
   }, []);
 
-  // Heartbeat: refresh last_seen_at for the registered token periodically.
-  useEffect(() => {
-    if (!token) return;
-    const tick = async () => {
-      try {
-        await supabase
-          .from('push_subscriptions')
-          .update({ last_seen_at: new Date().toISOString() })
-          .eq('token', token);
-      } catch {
-        /* ignore */
-      }
-    };
-    tick();
-    const id = setInterval(tick, 5 * 60 * 1000);
-    return () => clearInterval(id);
-  }, [token]);
-
-  return { status, token, register, registrationError };
+  return { status, register, registrationError };
 }
 
 // Convenience helper to run a one-time prompt on first eligible visit.

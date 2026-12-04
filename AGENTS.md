@@ -6,3 +6,4 @@
 - Preserve archive protections in database triggers; restore archived records only through the admin-authorized, audited reopen function because deletion cascades can encounter protected child rows.
 - Route household removal through an admin-checked database function that preserves linked participation history and blocks archived dependencies, so cascades cannot erase protected records.
 - Calculate each household's donation recovery balance through a shared utility so the ledger and its reports consistently use assigned amount minus collected payments.
+- Expose public data from sensitive relational records only through allowlisted, lifecycle-gated views while keeping underlying tables restricted.

@@ -76,7 +76,7 @@ const SpardhaDetail = () => {
       setComp(c);
       // Public UI: NEVER expose participant name — show entry ID only
       const { data: e } = await supabase
-        .from("competition_entries")
+        .from("public_competition_entries")
         .select("id, entry_code, category, image_url")
         .eq("competition_id", id)
         .order("entry_code");
