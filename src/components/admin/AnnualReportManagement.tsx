@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { Loader2, Trash2, FileText, Upload, Pencil } from "lucide-react";
+import AnnualDataExport from "@/components/admin/AnnualDataExport";
 
 interface AnnualReport {
   id: string;
@@ -115,12 +116,14 @@ const AnnualReportManagement = () => {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> वार्षिक अहवाल व्यवस्थापन</CardTitle>
-        <CardDescription>वर्षनिहाय भीम जयंती अहवाल जतन करा (PDF, जमा, खर्च)</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <div className="space-y-6">
+      <AnnualDataExport />
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><FileText className="h-5 w-5" /> वार्षिक अहवाल व्यवस्थापन</CardTitle>
+          <CardDescription>वर्षनिहाय भीम जयंती अहवाल जतन करा (PDF, जमा, खर्च)</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
         <form onSubmit={handleSubmit} className="grid gap-4 p-4 border rounded-lg bg-muted/30">
           <div className="grid md:grid-cols-2 gap-4">
             <div>
@@ -185,8 +188,9 @@ const AnnualReportManagement = () => {
             </div>
           )}
         </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 };
 
