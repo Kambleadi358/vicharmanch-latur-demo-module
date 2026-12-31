@@ -12,14 +12,48 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Download, FileDown, Loader2, ShieldCheck } from "lucide-react";
 
-type Row = Record<string, any>;
+type Row = Record<string, unknown>;
+interface AnnualReportData {
+  programs: Row[];
+  winners: Row[];
+  competitions: Row[];
+  entries: Row[];
+  participants: Row[];
+  prizeAllocations: Row[];
+  prizeItems: Row[];
+  voteTallies: Record<string, Row[]>;
+  payments: Row[];
+  assignments: Row[];
+  homeDonations: Row[];
+  ledgerExpenses: Row[];
+  accounts: Row[];
+  accountExpenses: Row[];
+  annualReports: Row[];
+  notices: Row[];
+  archives: Row[];
+  households: Row[];
+  members: Row[];
+  quizSessions: Row[];
+  suggestions: Row[];
+  constitutionActivity: Row[];
+}
+interface QueryBuilder {
+  select(columns: string): QueryBuilder;
+  order(column: string, options: { ascending: boolean }): QueryBuilder;
+  range(from: number, to: number): Promise<{ data: unknown[] | null; error: { message: string } | null }>;
+}
+interface QueryClient {
+  from(table: string): QueryBuilder;
+  rpc(name: string, args: Record<string, string>): Promise<{ data: unknown; error: { message: string } | null }>;
+}
+const queryClient = supabase as unknown as QueryClient;
 const PAGE_SIZE = 1000;
-const CURRENT_YEAR = String(new Date().getFullYear());
+const CURRENT_YEAR = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date());
 
 async function fetchAllRows(table: string, columns: string): Promise<Row[]> {
   const rows: Row[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await (supabase.from(table as any) as any)
+    const { data, error } = await queryClient.from(table)
       .select(columns)
       .order("id", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
@@ -52,16 +86,16 @@ function section(title: string, content: string) {
   return `<section class="section"><h2>${title}</h2>${content}</section>`;
 }
 
-function buildAnnualReportHtml(year: string, data: Row) {
-  const programIds = new Set(data.programs.map((program: Row) => program.id));
-  const competitionIds = new Set(data.competitions.map((competition: Row) => competition.id));
-  const programById = new Map(data.programs.map((program: Row) => [program.id, program]));
-  const prizeNames = new Map(data.prizeItems.map((item: Row) => [item.id, item.item_name]));
+function buildAnnualReportHtml(year: string, data: AnnualReportData) {
+  const programIds = new Set(data.programs.map((program: Row) => String(program.id)));
+  const competitionIds = new Set(data.competitions.map((competition: Row) => String(competition.id)));
+  const prizeNames = new Map(data.prizeItems.map((item: Row) => [String(item.id), item.item_name]));
   const expenseByAccount = new Map<string, Row[]>();
   data.accountExpenses.forEach((expense: Row) => {
-    const values = expenseByAccount.get(expense.account_id) ?? [];
+    const accountId = String(expense.account_id);
+    const values = expenseByAccount.get(accountId) ?? [];
     values.push(expense);
-    expenseByAccount.set(expense.account_id, values);
+    expenseByAccount.set(accountId, values);
   });
   const totalAssigned = data.assignments.reduce((sum: number, row: Row) => sum + Number(row.assigned_amount || 0), 0);
   const totalCollected = data.payments.reduce((sum: number, row: Row) => sum + Number(row.amount || 0), 0);
@@ -74,11 +108,15 @@ function buildAnnualReportHtml(year: string, data: Row) {
     ["विजेता नोंदी", data.winners.length + data.prizeAllocations.length],
     ["देणगी व्यवहार", data.payments.length],
     ["सूचना", data.notices.length],
+    ["कुटुंबे", data.households.length],
+    ["प्रश्नमंजुषा प्रयत्न", data.quizSessions.length],
+    ["सुझाव नोंदी", data.suggestions.length],
+    ["संविधान वापर नोंदी", data.constitutionActivity.length],
   ].map(([label, value]) => `<div class="metric"><span>${label}</span><b>${value}</b></div>`).join("");
 
   const programSections = data.programs.map((program: Row) => {
-    const programWinners = data.winners.filter((winner: Row) => winner.program_id === program.id);
-    const allocatedPrizes = data.prizeAllocations.filter((allocation: Row) => allocation.program_id === program.id);
+    const programWinners = data.winners.filter((winner: Row) => String(winner.program_id) === String(program.id));
+    const allocatedPrizes = data.prizeAllocations.filter((allocation: Row) => String(allocation.program_id) === String(program.id));
     const winnerRows = programWinners.map((winner: Row) => `<tr>
       <td>${safe(winner.category || "—")}</td>
       <td>${safe(winner.first_place || "—")}</td><td>${safe(winner.second_place || "—")}</td><td>${safe(winner.third_place || "—")}</td>
@@ -86,7 +124,7 @@ function buildAnnualReportHtml(year: string, data: Row) {
     </tr>`);
     const prizeRows = allocatedPrizes.map((allocation: Row) => `<tr>
       <td>${safe(allocation.group_name || "—")}</td><td>${safe(allocation.rank || "—")}</td>
-      <td>${safe(allocation.winner_name || "—")}</td><td>${safe(prizeNames.get(allocation.prize_item_id) || "—")}</td>
+      <td>${safe(allocation.winner_name || "—")}</td><td>${safe(prizeNames.get(String(allocation.prize_item_id)) || "—")}</td>
     </tr>`);
     const winnersContent = programWinners.length
       ? `<h3>निकाल</h3>${table(["गट / प्रकार", "प्रथम", "द्वितीय", "तृतीय", "दृश्यता"], winnerRows)}`
@@ -103,9 +141,9 @@ function buildAnnualReportHtml(year: string, data: Row) {
   }).join("");
 
   const competitionSections = data.competitions.map((competition: Row) => {
-    const entries = data.entries.filter((entry: Row) => entry.competition_id === competition.id);
-    const participantCount = data.participants.filter((participant: Row) => participant.competition_id === competition.id).length;
-    const ranking = (data.voteTallies[competition.id] ?? []).slice().sort((a: Row, b: Row) => Number(b.votes || 0) - Number(a.votes || 0));
+    const entries = data.entries.filter((entry: Row) => String(entry.competition_id) === String(competition.id));
+    const participantCount = data.participants.filter((participant: Row) => String(participant.competition_id) === String(competition.id)).length;
+    const ranking = (data.voteTallies[String(competition.id)] ?? []).slice().sort((a: Row, b: Row) => Number(b.votes || 0) - Number(a.votes || 0));
     const voteRows = ranking.map((row: Row, index: number) => `<tr>
       <td>${index + 1}</td><td>${safe(row.entry_code || "—")}</td><td>${safe(row.category || "—")}</td><td>${Number(row.votes || 0)}</td>
     </tr>`);
@@ -117,7 +155,7 @@ function buildAnnualReportHtml(year: string, data: Row) {
   }).join("");
 
   const accountSections = data.accounts.map((account: Row) => {
-    const expenses = expenseByAccount.get(account.id) ?? [];
+    const expenses = expenseByAccount.get(String(account.id)) ?? [];
     const rows = expenses.map((expense: Row) => `<tr><td>${safe(expense.item)}</td><td class="money">${amount(expense.amount)}</td></tr>`);
     return `<article class="program">
       <div class="program-head"><h3>वार्षिक खाते ${safe(account.year)}</h3><span>${account.is_visible ? "सार्वजनिक खाते" : "प्रशासकीय खाते"}</span></div>
@@ -138,11 +176,52 @@ function buildAnnualReportHtml(year: string, data: Row) {
   const noticeRows = data.notices.map((notice: Row) => `<tr><td>${dateLabel(notice.date)}</td><td>${safe(notice.notice_type || "सूचना")}</td><td><b>${safe(notice.title)}</b>${notice.description ? `<br/>${safe(notice.description)}` : ""}</td><td>${notice.is_visible === false ? "लपवलेली" : "दृश्यमान"}</td></tr>`);
   const annualReportRows = data.annualReports.map((report: Row) => `<tr><td>${safe(report.title)}</td><td class="money">${amount(report.total_jama)}</td><td class="money">${amount(report.total_expense)}</td></tr>`);
   const archiveRows = data.archives.map((archive: Row) => {
-    const summary = archive.summary ?? {};
+    const summary = typeof archive.summary === "object" && archive.summary !== null
+      ? archive.summary as Record<string, unknown>
+      : {};
     return `<tr><td>${dateLabel(archive.archive_date)}</td><td>${Number(summary.programs ?? summary.totals?.programs ?? 0)}</td><td>${Number(summary.participants ?? summary.totals?.participants ?? 0)}</td><td class="money">${amount(summary.donations_total ?? summary.totals?.donations ?? 0)}</td><td class="money">${amount(summary.expenses_total ?? summary.totals?.expenses ?? 0)}</td></tr>`;
   });
+  const membersByGender = data.members.reduce((counts: Record<string, number>, member: Row) => {
+    const gender = String(member.gender || "other");
+    counts[gender] = (counts[gender] || 0) + 1;
+    return counts;
+  }, {});
+  const membersByEducation = data.members.reduce((counts: Record<string, number>, member: Row) => {
+    const education = String(member.education_level || "other");
+    counts[education] = (counts[education] || 0) + 1;
+    return counts;
+  }, {});
+  const suggestionsByType = data.suggestions.reduce((counts: Record<string, number>, suggestion: Row) => {
+    const type = String(suggestion.category || "other");
+    counts[type] = (counts[type] || 0) + 1;
+    return counts;
+  }, {});
+  const quizPercentages = data.quizSessions
+    .filter((session: Row) => Number(session.total_marks) > 0)
+    .map((session: Row) => (Number(session.score || 0) / Number(session.total_marks)) * 100);
+  const averageQuizPercent = quizPercentages.length
+    ? `${(quizPercentages.reduce((sum: number, value: number) => sum + value, 0) / quizPercentages.length).toFixed(1)}%`
+    : "—";
+  const genderLabels: Record<string, string> = { male: "पुरुष", female: "महिला", other: "इतर" };
+  const suggestionLabels: Record<string, string> = { suggestion: "सूचना", complaint: "तक्रार", feedback: "अभिप्राय", other: "इतर" };
+  const memberCountContent = `<div class="financial-line"><span>नोंदणीकृत कुटुंबे ${data.households.length}</span><b>सदस्य नोंदी ${data.members.length}</b></div>
+    <h3>लिंगानुसार एकत्रित संख्या</h3>${table(["वर्ग", "संख्या"], Object.entries(membersByGender).map(([key, count]) => `<tr><td>${genderLabels[key] || "इतर"}</td><td>${count}</td></tr>`))}
+    <h3>शैक्षणिक पातळीनुसार एकत्रित संख्या</h3>${table(["शैक्षणिक पातळी", "संख्या"], Object.entries(membersByEducation).map(([key, count]) => `<tr><td>${safe(key.replaceAll("_", " "))}</td><td>${count}</td></tr>`))}
+    <p class="privacy-note">नावे, पत्ते, दूरध्वनी आणि वैयक्तिक ओळख समाविष्ट नाही.</p>`;
+  const quizContent = `<div class="financial-line"><span>एकूण प्रयत्न ${data.quizSessions.length}</span><b>सरासरी गुण टक्केवारी ${averageQuizPercent}</b></div><p class="privacy-note">प्रयत्नकर्त्यांची नावे, जन्मतारीख, वैयक्तिक गुणपत्रिका आणि प्रयत्न तपशील समाविष्ट नाहीत.</p>`;
+  const suggestionsContent = `<p>एकूण सूचना पेटी नोंदी: <b>${data.suggestions.length}</b></p>${table(["प्रकार", "संख्या"], Object.entries(suggestionsByType).map(([key, count]) => `<tr><td>${suggestionLabels[key] || "इतर"}</td><td>${count}</td></tr>`))}<p class="privacy-note">नावे, मोबाइल क्रमांक व संदेश समाविष्ट नाहीत.</p>`;
+  const constitutionCounts = data.constitutionActivity.reduce((counts: Record<string, number>, event: Row) => {
+    const type = String(event.event_type || "other");
+    counts[type] = (counts[type] || 0) + 1;
+    return counts;
+  }, {});
+  const constitutionContent = `<div class="financial-line"><span>वापर नोंदी ${data.constitutionActivity.length}</span><b>नोंदींमध्ये शोध मजकूर समाविष्ट नाही</b></div>${table(["वापर प्रकार", "संख्या"], Object.entries(constitutionCounts).map(([key, count]) => `<tr><td>${safe(key)}</td><td>${count}</td></tr>`))}`;
 
   const otherSections = [
+    section("समाज नोंदणी — एकत्रित आकडे", memberCountContent),
+    section("प्रश्नमंजुषा — एकत्रित प्रगती", quizContent),
+    section("सूचना पेटी — एकत्रित आकडे", suggestionsContent),
+    section("संविधान साक्षरता — एकत्रित वापर", constitutionContent),
     section("वार्षिक खाते आणि खर्च", `<div class="financial-line"><span>खात्यांतील एकूण जमा ${amount(totalAccountIncome)}</span><b>खात्यांतील एकूण खर्च ${amount(totalAccountExpense)}</b></div>${accountSections || `<p class="empty-note">वार्षिक खाते उपलब्ध नाही.</p>`}`),
     section("देणगी खातावही", paymentContent),
     section("जुनी घर देणगी नोंद", legacyHomeContent),
@@ -179,10 +258,10 @@ function buildAnnualReportHtml(year: string, data: Row) {
   </body></html>`;
 }
 
-async function loadAnnualData(year: string) {
+async function loadAnnualData(year: string): Promise<AnnualReportData> {
   const [programRows, winnerRows, competitionRows, entryRows, participantRows, prizeAllocationRows, prizeItemRows,
     paymentRows, assignmentRows, homeDonationRows, ledgerExpenseRows, accountRows, accountExpenseRows,
-    annualReportRows, noticeRows, archiveRows] = await Promise.all([
+    annualReportRows, noticeRows, archiveRows, householdRows, memberRows, quizRows, suggestionRows, constitutionRows] = await Promise.all([
     fetchAllRows("programs", "id,name,date,time,location,description,is_archived,archived_year,created_at"),
     fetchAllRows("program_winners", "id,program_id,category,first_place,second_place,third_place,show_on_ui,created_at"),
     fetchAllRows("competitions", "id,program_id,name,type,status,is_visible,created_at"),
@@ -199,6 +278,11 @@ async function loadAnnualData(year: string) {
     fetchAllRows("annual_reports", "id,year,title,total_jama,total_expense,created_at"),
     fetchAllRows("notices", "id,title,description,date,notice_type,is_visible,created_at,is_archived,archived_year"),
     fetchAllRows("archives", "id,year,archive_date,summary,created_at"),
+    fetchAllRows("households", "id,active_year,is_archived,archived_year"),
+    fetchAllRows("household_members", "id,household_id,gender,education_level,is_archived,archived_year"),
+    fetchAllRows("quiz_sessions", "id,score,total_marks,created_at,is_archived,archived_year"),
+    fetchAllRows("suggestions", "id,category,created_at,is_archived,archived_year"),
+    fetchAllRows("constitution_events", "id,event_type,created_at"),
   ]);
 
   const programs = programRows.filter((row) => matchesAnnualYear(row, year));
@@ -206,21 +290,25 @@ async function loadAnnualData(year: string) {
   const competitions = competitionRows.filter((row) => programIds.has(row.program_id));
   const competitionIds = new Set(competitions.map((row) => row.id));
   const tallyResults = await Promise.all(competitions.map(async (competition) => {
-    const { data, error } = await supabase.rpc("get_vote_tally" as any, { _competition_id: competition.id } as any);
+    const { data, error } = await queryClient.rpc("get_vote_tally", { _competition_id: String(competition.id) });
     if (error) throw new Error(`मतमोजणी: ${error.message}`);
     return [competition.id, (data ?? []) as Row[]] as const;
   }));
 
   const accounts = accountRows.filter((row) => matchesAnnualYear(row, year));
-  const accountIds = new Set(accounts.map((row) => row.id));
+  const accountIds = new Set(accounts.map((row) => String(row.id)));
+  const households = householdRows.filter((row) => String(row.active_year || "") === year || String(row.archived_year || "") === year);
+  const householdIds = new Set(households.map((row) => String(row.id)));
+  const members = memberRows.filter((row) => householdIds.has(String(row.household_id))
+    && (!row.is_archived || String(row.archived_year || "") === year));
   const inSelectedYear = (row: Row) => matchesAnnualYear(row, year);
   return {
     programs,
-    winners: winnerRows.filter((row) => programIds.has(row.program_id)),
+    winners: winnerRows.filter((row) => programIds.has(String(row.program_id))),
     competitions,
-    entries: entryRows.filter((row) => competitionIds.has(row.competition_id)),
-    participants: participantRows.filter((row) => competitionIds.has(row.competition_id)),
-    prizeAllocations: prizeAllocationRows.filter((row) => programIds.has(row.program_id) || row.archived_year === year),
+    entries: entryRows.filter((row) => competitionIds.has(String(row.competition_id))),
+    participants: participantRows.filter((row) => competitionIds.has(String(row.competition_id))),
+    prizeAllocations: prizeAllocationRows.filter((row) => programIds.has(String(row.program_id)) || row.archived_year === year),
     prizeItems: prizeItemRows,
     voteTallies: Object.fromEntries(tallyResults),
     payments: paymentRows.filter(inSelectedYear),
@@ -228,10 +316,15 @@ async function loadAnnualData(year: string) {
     homeDonations: homeDonationRows.filter(inSelectedYear),
     ledgerExpenses: ledgerExpenseRows.filter(inSelectedYear),
     accounts,
-    accountExpenses: accountExpenseRows.filter((row) => accountIds.has(row.account_id)),
+    accountExpenses: accountExpenseRows.filter((row) => accountIds.has(String(row.account_id))),
     annualReports: annualReportRows.filter(inSelectedYear),
     notices: noticeRows.filter(inSelectedYear),
     archives: archiveRows.filter(inSelectedYear),
+    households,
+    members,
+    quizSessions: quizRows.filter(inSelectedYear),
+    suggestions: suggestionRows.filter(inSelectedYear),
+    constitutionActivity: constitutionRows.filter(inSelectedYear),
   };
 }
 
@@ -249,8 +342,8 @@ const AnnualDataExport = () => {
       const data = await loadAnnualData(year);
       const success = await printDocument(buildAnnualReportHtml(year, data), { filename: `vicharmanch-${year}-annual-data` });
       if (!success) toast.info("PDF जतन करणे रद्द झाले.");
-    } catch (error: any) {
-      toast.error(`वर्षनिहाय PDF तयार होऊ शकली नाही: ${error?.message || "माहिती लोड करताना त्रुटी"}`);
+    } catch (error: unknown) {
+      toast.error(`वर्षनिहाय PDF तयार होऊ शकली नाही: ${error instanceof Error ? error.message : "माहिती लोड करताना त्रुटी"}`);
     } finally {
       setBusy(false);
     }
