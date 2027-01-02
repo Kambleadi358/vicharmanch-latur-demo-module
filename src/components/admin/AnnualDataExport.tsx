@@ -179,7 +179,10 @@ function buildAnnualReportHtml(year: string, data: AnnualReportData) {
     const summary = typeof archive.summary === "object" && archive.summary !== null
       ? archive.summary as Record<string, unknown>
       : {};
-    return `<tr><td>${dateLabel(archive.archive_date)}</td><td>${Number(summary.programs ?? summary.totals?.programs ?? 0)}</td><td>${Number(summary.participants ?? summary.totals?.participants ?? 0)}</td><td class="money">${amount(summary.donations_total ?? summary.totals?.donations ?? 0)}</td><td class="money">${amount(summary.expenses_total ?? summary.totals?.expenses ?? 0)}</td></tr>`;
+    const totals = typeof summary.totals === "object" && summary.totals !== null
+      ? summary.totals as Record<string, unknown>
+      : {};
+    return `<tr><td>${dateLabel(archive.archive_date)}</td><td>${Number(summary.programs ?? totals.programs ?? 0)}</td><td>${Number(summary.participants ?? totals.participants ?? 0)}</td><td class="money">${amount(summary.donations_total ?? totals.donations ?? 0)}</td><td class="money">${amount(summary.expenses_total ?? totals.expenses ?? 0)}</td></tr>`;
   });
   const membersByGender = data.members.reduce((counts: Record<string, number>, member: Row) => {
     const gender = String(member.gender || "other");
@@ -206,7 +209,7 @@ function buildAnnualReportHtml(year: string, data: AnnualReportData) {
   const suggestionLabels: Record<string, string> = { suggestion: "सूचना", complaint: "तक्रार", feedback: "अभिप्राय", other: "इतर" };
   const memberCountContent = `<div class="financial-line"><span>नोंदणीकृत कुटुंबे ${data.households.length}</span><b>सदस्य नोंदी ${data.members.length}</b></div>
     <h3>लिंगानुसार एकत्रित संख्या</h3>${table(["वर्ग", "संख्या"], Object.entries(membersByGender).map(([key, count]) => `<tr><td>${genderLabels[key] || "इतर"}</td><td>${count}</td></tr>`))}
-    <h3>शैक्षणिक पातळीनुसार एकत्रित संख्या</h3>${table(["शैक्षणिक पातळी", "संख्या"], Object.entries(membersByEducation).map(([key, count]) => `<tr><td>${safe(key.replaceAll("_", " "))}</td><td>${count}</td></tr>`))}
+    <h3>शैक्षणिक पातळीनुसार एकत्रित संख्या</h3>${table(["शैक्षणिक पातळी", "संख्या"], Object.entries(membersByEducation).map(([key, count]) => `<tr><td>${safe(key.replace(/_/g, " "))}</td><td>${count}</td></tr>`))}
     <p class="privacy-note">नावे, पत्ते, दूरध्वनी आणि वैयक्तिक ओळख समाविष्ट नाही.</p>`;
   const quizContent = `<div class="financial-line"><span>एकूण प्रयत्न ${data.quizSessions.length}</span><b>सरासरी गुण टक्केवारी ${averageQuizPercent}</b></div><p class="privacy-note">प्रयत्नकर्त्यांची नावे, जन्मतारीख, वैयक्तिक गुणपत्रिका आणि प्रयत्न तपशील समाविष्ट नाहीत.</p>`;
   const suggestionsContent = `<p>एकूण सूचना पेटी नोंदी: <b>${data.suggestions.length}</b></p>${table(["प्रकार", "संख्या"], Object.entries(suggestionsByType).map(([key, count]) => `<tr><td>${suggestionLabels[key] || "इतर"}</td><td>${count}</td></tr>`))}<p class="privacy-note">नावे, मोबाइल क्रमांक व संदेश समाविष्ट नाहीत.</p>`;
